@@ -1,6 +1,6 @@
 /* Entschlüsselt die Dateien der Vorschau im Browser. Der Schlüssel kommt von der Kennwort-Seite und liegt nur auf diesem Gerät. */
-const FIRMA='Zimmerei Krahl';
-const SALT=Uint8Array.from(atob('uqPn4x7ORQNSJDTdVXs/JA=='),c=>c.charCodeAt(0));
+const FIRMA='Holzbau und Zimmerei Paul Krahl';
+const SALT=Uint8Array.from(atob('S95blJ65ZSHjzcbFSi6v8Q=='),c=>c.charCodeAt(0));
 const BASIS=new URL('./',self.location).pathname, APP=BASIS+'s/';
 const TYP={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',json:'application/json',svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',avif:'image/avif',gif:'image/gif',ico:'image/x-icon',woff2:'font/woff2',woff:'font/woff',mp4:'video/mp4',webm:'video/webm',txt:'text/plain; charset=utf-8'};
 let key=null;
