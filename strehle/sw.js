@@ -1,9 +1,17 @@
 /* Entschlüsselt die Dateien der Vorschau im Browser. Der Schlüssel kommt von der Kennwort-Seite und liegt nur auf diesem Gerät. */
 const FIRMA='Schreinerei Hubert Strehle';
-const SALT=Uint8Array.from(atob('57LYocG3HBhZUi+QolZl6w=='),c=>c.charCodeAt(0));
+const SALT=Uint8Array.from(atob('3vGvg9fidy0rZx0jvR3gEQ=='),c=>c.charCodeAt(0));
 const BASIS=new URL('./',self.location).pathname, APP=BASIS+'s/';
 const TYP={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',json:'application/json',svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',avif:'image/avif',gif:'image/gif',ico:'image/x-icon',woff2:'font/woff2',woff:'font/woff',mp4:'video/mp4',webm:'video/webm',txt:'text/plain; charset=utf-8'};
-let key=null;
+let key=null;const FILM=new Map();
+/* iPhone und Safari holen Videos in Stücken */
+function stueck(klar,typ,range){
+  const n=klar.byteLength,m=/bytes=(\d*)-(\d*)/.exec(range||'');
+  if(!m||(m[1]===''&&m[2]===''))return new Response(klar,{headers:{'Content-Type':typ,'Accept-Ranges':'bytes','Content-Length':String(n)}});
+  let a=m[1]===''?Math.max(0,n-(+m[2])):+m[1],b=m[1]!==''&&m[2]!==''?Math.min(+m[2],n-1):n-1;
+  if(a>=n||a>b)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+n}});
+  return new Response(klar.slice(a,b+1),{status:206,headers:{'Content-Type':typ,'Accept-Ranges':'bytes','Content-Range':'bytes '+a+'-'+b+'/'+n,'Content-Length':String(b-a+1)}});
+}
 function db(){return new Promise((ok,no)=>{const r=indexedDB.open('vorschau'+BASIS,1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 async function merke(k){const d=await db();await new Promise((ok,no)=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(k,'k');t.oncomplete=ok;t.onerror=()=>no(t.error)})}
 async function hole(){if(key)return key;try{const d=await db();key=await new Promise(ok=>{const r=d.transaction('k').objectStore('k').get('k');r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)})}catch(e){}return key}
@@ -25,13 +33,15 @@ self.addEventListener('fetch',e=>{
     const k=await hole();
     if(!k)return Response.redirect(BASIS,302);
     let p=decodeURIComponent(u.pathname.slice(APP.length));if(p===''||p.endsWith('/'))p+='index.html';
+    const end=(p.split('.').pop()||'').toLowerCase(),film=end==='mp4'||end==='webm',range=e.request.headers.get('range');
+    if(film&&FILM.has(p))return stueck(FILM.get(p),TYP[end],range);
     const r=await fetch(BASIS+'e/'+await name(p)+'.bin',{cache:'force-cache'});
     if(!r.ok)return new Response('Nicht gefunden',{status:404});
     const b=new Uint8Array(await r.arrayBuffer());
     try{
       let klar=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12));
       if(p==='index.html'){let t=new TextDecoder().decode(klar);const i=t.lastIndexOf('</body>');t=i>=0?t.slice(0,i)+antwort()+t.slice(i):t+antwort();klar=new TextEncoder().encode(t)}
-      const end=(p.split('.').pop()||'').toLowerCase();
+      if(film){if(FILM.size>5)FILM.delete(FILM.keys().next().value);FILM.set(p,klar);return stueck(klar,TYP[end],range)}
       return new Response(klar,{headers:{'Content-Type':TYP[end]||'application/octet-stream','Cache-Control':'no-store','X-Robots-Tag':'noindex'}});
     }catch(err){return Response.redirect(BASIS,302)}
   })());
